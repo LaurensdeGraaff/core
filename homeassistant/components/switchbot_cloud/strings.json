@@ -142,6 +142,40 @@
           "unlocked": "[%key:common::state::unlocked%]",
           "unlocking": "Unlocking"
         }
+      },
+      "vacuum_robot_status": {
+        "name": "Robot status",
+        "state": {
+          "charge_done": "Fully charged",
+          "charging": "Charging",
+          "cleaning": "Cleaning",
+          "dormant": "Dormant",
+          "going_to_charge_base": "Returning to the dock",
+          "in_dust_collecting": "Emptying dustbin",
+          "in_remote_control": "Remote control",
+          "in_trouble": "Error",
+          "paused": "Paused",
+          "standby": "Standby"
+        }
+      },
+      "vacuum_task": {
+        "name": "Task",
+        "state": {
+          "back_to_charge": "Returning to the dock",
+          "clean_all": "Cleaning all areas",
+          "clean_area": "Cleaning an area",
+          "clean_room": "Cleaning a room",
+          "clean_with_explorer": "Exploring and cleaning",
+          "collect_dust": "Emptying dustbin",
+          "deep_washing": "Deep washing",
+          "drying": "Drying",
+          "explore": "Exploring",
+          "remote_control": "Remote control",
+          "standby": "Standby"
+        }
+      },
+      "vacuum_water_base_battery": {
+        "name": "Water base battery"
       }
     }
   },
@@ -164,14 +198,74 @@
     "invalid_fan_speed": {
       "message": "Fan speed {fan_speed} is not supported."
     },
+    "missing_vacuum_cleaning_parameter": {
+      "message": "Specify a suction level, mop moisture level, or number of cleaning cycles."
+    },
     "no_valid_mac_address": {
       "message": "No valid MAC address obtained."
+    },
+    "unsupported_vacuum_model": {
+      "message": "This action is only supported by the SwitchBot K11+ Pro."
     },
     "update_connection_error": {
       "message": "An error occurred while retrieving data from SwitchBot Cloud"
     }
   },
+  "selector": {
+    "vacuum_cleaning_mode": {
+      "options": {
+        "mop": "Mop",
+        "sweep": "Sweep"
+      }
+    }
+  },
   "services": {
+    "set_vacuum_cleaning_parameters": {
+      "description": "Change one or more cleaning settings on a K11+ Pro.",
+      "fields": {
+        "cycles": {
+          "description": "Number of cleaning cycles. The maximum accepted by the robot may vary.",
+          "name": "Cleaning cycles"
+        },
+        "fan_level": {
+          "description": "Suction level from quiet (1) to max (4).",
+          "name": "Suction level"
+        },
+        "water_level": {
+          "description": "Mop moisture level, low (1) or high (2).",
+          "name": "Mop moisture"
+        }
+      },
+      "name": "Set K11+ Pro cleaning parameters"
+    },
+    "set_vacuum_volume": {
+      "description": "Set the sound volume on a K11+ Pro.",
+      "fields": {
+        "volume": {
+          "description": "Volume percentage, from muted (0) to full volume (100).",
+          "name": "Volume"
+        }
+      },
+      "name": "Set K11+ Pro volume"
+    },
+    "start_vacuum_cleaning": {
+      "description": "Start a sweep or mop on a K11+ Pro.",
+      "fields": {
+        "cycles": {
+          "description": "Number of cleaning cycles. The maximum accepted by the robot may vary.",
+          "name": "Cleaning cycles"
+        },
+        "fan_level": {
+          "description": "Suction level from quiet (1) to max (4).",
+          "name": "Suction level"
+        },
+        "mode": {
+          "description": "Whether to sweep or mop.",
+          "name": "Cleaning mode"
+        }
+      },
+      "name": "Start K11+ Pro cleaning"
+    },
     "upload_art_frame_image": {
       "description": "Upload web images to the device.",
       "fields": {

@@ -1,6 +1,6 @@
 """Test for the switchbot_cloud sensors."""
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from pytest_homeassistant.common import async_load_json_array_fixture, snapshot_platform
@@ -24,6 +24,7 @@ SENSOR_DESCRIPTIONS_BY_DEVICE_TYPES_WITHOUT_RELAY_SWITCH_2PM = (
 SENSOR_DESCRIPTIONS_BY_DEVICE_TYPES_WITHOUT_RELAY_SWITCH_2PM.pop("Relay Switch 2PM")
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "mock_setup_webhook")
 @pytest.mark.parametrize(
     "device_model",
     list(SENSOR_DESCRIPTIONS_BY_DEVICE_TYPES),
@@ -32,10 +33,9 @@ async def test_no_coordinator_data(
     hass: HomeAssistant,
     entity_registry: er.EntityRegistry,
     snapshot: SnapshotAssertion,
-    mock_list_devices,
-    mock_get_status,
-    mock_setup_webhook,
-    device_model,
+    mock_list_devices: AsyncMock,
+    mock_get_status: AsyncMock,
+    device_model: str,
 ) -> None:
     """Test existed sensors entity are unknown without coordinator data."""
     mock_list_devices.return_value = [
@@ -57,6 +57,7 @@ async def test_no_coordinator_data(
     assert entry.state is ConfigEntryState.LOADED
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "mock_setup_webhook")
 @pytest.mark.parametrize(
     "device_model",
     list(SENSOR_DESCRIPTIONS_BY_DEVICE_TYPES_WITHOUT_RELAY_SWITCH_2PM),
@@ -65,10 +66,9 @@ async def test_coordinator_data(
     hass: HomeAssistant,
     entity_registry: er.EntityRegistry,
     snapshot: SnapshotAssertion,
-    mock_list_devices,
-    mock_get_status,
-    mock_setup_webhook,
-    device_model,
+    mock_list_devices: AsyncMock,
+    mock_get_status: AsyncMock,
+    device_model: str,
 ) -> None:
     """Test existed sensors entity with coordinator data."""
     mock_list_devices.return_value = [

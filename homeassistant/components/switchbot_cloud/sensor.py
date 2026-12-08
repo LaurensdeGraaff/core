@@ -5,7 +5,11 @@ from dataclasses import dataclass
 from typing import Any, override
 
 from switchbot_api import Device, Remote, SwitchBotAPI, SwitchbotCloudDeviceLockState
-from switchbot_api.vacuum import ROBOT_VACUUM_K11_PRO
+from switchbot_api.vacuum import (
+    ROBOT_VACUUM_K11_PRO,
+    VacuumTaskType,
+    VacuumWorkingStatus,
+)
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -14,6 +18,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    EntityCategory,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
     UnitOfEnergy,
@@ -182,12 +187,64 @@ LOCK_SENSOR_TYPE_LOCK_STATE_DESCRIPTION = SwitchbotCloudSensorEntityDescription(
     ),
 )
 
+K11_PLUS_PRO_TASK_STATES = {
+    task.value: task.name.lower()
+    for task in (
+        VacuumTaskType.STANDBY,
+        VacuumTaskType.EXPLORE,
+        VacuumTaskType.CLEAN_ALL,
+        VacuumTaskType.CLEAN_AREA,
+        VacuumTaskType.CLEAN_ROOM,
+        VacuumTaskType.DEEP_WASHING,
+        VacuumTaskType.BACK_TO_CHARGE,
+        VacuumTaskType.DRYING,
+        VacuumTaskType.COLLECT_DUST,
+        VacuumTaskType.REMOTE_CONTROL,
+        VacuumTaskType.CLEAN_WITH_EXPLORER,
+    )
+}
+K11_PLUS_PRO_ROBOT_STATES = {
+    status.value: status.name.lower() for status in VacuumWorkingStatus
+}
+
+K11_PLUS_PRO_TASK_DESCRIPTION = SwitchbotCloudSensorEntityDescription(
+    key="taskType",
+    device_class=SensorDeviceClass.ENUM,
+    translation_key="vacuum_task",
+    options=list(K11_PLUS_PRO_TASK_STATES.values()),
+    value_fn=K11_PLUS_PRO_TASK_STATES.get,
+)
+
+K11_PLUS_PRO_ROBOT_STATUS_DESCRIPTION = SwitchbotCloudSensorEntityDescription(
+    key="workingStatus",
+    device_class=SensorDeviceClass.ENUM,
+    entity_category=EntityCategory.DIAGNOSTIC,
+    translation_key="vacuum_robot_status",
+    options=list(K11_PLUS_PRO_ROBOT_STATES.values()),
+    value_fn=K11_PLUS_PRO_ROBOT_STATES.get,
+)
+
+K11_PLUS_PRO_WATER_BASE_BATTERY_DESCRIPTION = SwitchbotCloudSensorEntityDescription(
+    key="waterBaseBattery",
+    device_class=SensorDeviceClass.BATTERY,
+    entity_category=EntityCategory.DIAGNOSTIC,
+    entity_registry_enabled_default=False,
+    state_class=SensorStateClass.MEASUREMENT,
+    native_unit_of_measurement=UnitOfRatio.PERCENTAGE,
+    translation_key="vacuum_water_base_battery",
+)
+
 SENSOR_DESCRIPTIONS_BY_DEVICE_TYPES = {
     "Bot": (BATTERY_DESCRIPTION,),
     "Battery Circulator Fan": (BATTERY_DESCRIPTION,),
     "Standing Fan": (BATTERY_DESCRIPTION,),
     "Battery Circulator Fan 2 Pro": (BATTERY_DESCRIPTION,),
-    ROBOT_VACUUM_K11_PRO: (BATTERY_DESCRIPTION,),
+    ROBOT_VACUUM_K11_PRO: (
+        BATTERY_DESCRIPTION,
+        K11_PLUS_PRO_TASK_DESCRIPTION,
+        K11_PLUS_PRO_ROBOT_STATUS_DESCRIPTION,
+        K11_PLUS_PRO_WATER_BASE_BATTERY_DESCRIPTION,
+    ),
     "Meter": (
         TEMPERATURE_DESCRIPTION,
         HUMIDITY_DESCRIPTION,

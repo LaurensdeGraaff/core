@@ -15,6 +15,8 @@ from switchbot_api.vacuum import (
     ROBOT_VACUUM_K11_PRO,
     RobotVacuumK11ProCommands,
     vacuum_change_parameters,
+    vacuum_start_clean_parameters,
+    vacuum_volume_parameter,
 )
 
 from homeassistant.components.vacuum import (
@@ -143,7 +145,7 @@ class SwitchBotCloudVacuum(SwitchBotCloudEntity, StateVacuumEntity):
 
 
 class SwitchBotCloudVacuumV2(SwitchBotCloudVacuum):
-    """Representation of a SwitchBot K20+ Pro & Robot Vacuum Cleaner K11 Plus."""
+    """Representation of a SwitchBot vacuum using the V2 command set."""
 
     @override
     async def async_set_fan_speed(self, fan_speed: str, **kwargs: Any) -> None:
@@ -210,14 +212,48 @@ class SwitchBotCloudVacuumK11PlusPro(SwitchBotCloudVacuumV2):
                 translation_key="invalid_fan_speed",
                 translation_placeholders={"fan_speed": fan_speed},
             )
+        await self.async_set_cleaning_parameters(fan_level=int(speed) + 1)
+
+    async def async_start_cleaning(
+        self, mode: VacuumCleanMode, fan_level: int, cycles: int
+    ) -> None:
+        """Start a sweep or mop with the requested settings."""
+        await self.send_api_command(
+            RobotVacuumK11ProCommands.START_CLEAN,
+            parameters=vacuum_start_clean_parameters(
+                ROBOT_VACUUM_K11_PRO, mode, fan_level, times=cycles
+            ),
+        )
+        self._attr_fan_speed = self._attr_fan_speed_list[fan_level - 1]
+        await self.coordinator.async_request_refresh()
+
+    async def async_set_cleaning_parameters(
+        self,
+        *,
+        fan_level: int | None = None,
+        water_level: int | None = None,
+        cycles: int | None = None,
+    ) -> None:
+        """Set only the requested cleaning parameters."""
         await self.send_api_command(
             RobotVacuumK11ProCommands.CHANGE_PARAMETERS,
             parameters=vacuum_change_parameters(
-                ROBOT_VACUUM_K11_PRO, fan_level=int(speed) + 1
+                ROBOT_VACUUM_K11_PRO,
+                fan_level=fan_level,
+                water_level=water_level,
+                times=cycles,
             ),
         )
-        self._attr_fan_speed = fan_speed
+        if fan_level is not None:
+            self._attr_fan_speed = self._attr_fan_speed_list[fan_level - 1]
         await self.coordinator.async_request_refresh()
+
+    async def async_set_volume(self, volume: int) -> None:
+        """Set the robot volume."""
+        await self.send_api_command(
+            RobotVacuumK11ProCommands.SET_VOLUME,
+            parameters=vacuum_volume_parameter(volume),
+        )
 
 
 class SwitchBotCloudVacuumK10PlusProCombo(SwitchBotCloudVacuumV2):

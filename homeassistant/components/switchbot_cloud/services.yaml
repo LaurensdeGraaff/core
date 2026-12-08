@@ -11,3 +11,77 @@ upload_art_frame_image:
       required: true
       selector:
         text:
+
+start_vacuum_cleaning:
+  target:
+    entity:
+      domain: vacuum
+      integration: switchbot_cloud
+  fields:
+    mode:
+      default: sweep
+      selector:
+        select:
+          options:
+            - sweep
+            - mop
+          translation_key: vacuum_cleaning_mode
+    fan_level:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 4
+          step: 1
+          mode: box
+    cycles:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 2639999
+          step: 1
+          mode: box
+
+set_vacuum_cleaning_parameters:
+  target:
+    entity:
+      domain: vacuum
+      integration: switchbot_cloud
+  fields:
+    fan_level:
+      selector:
+        number:
+          min: 1
+          max: 4
+          step: 1
+          mode: box
+    water_level:
+      selector:
+        number:
+          min: 1
+          max: 2
+          step: 1
+          mode: box
+    cycles:
+      selector:
+        number:
+          min: 1
+          max: 2639999
+          step: 1
+          mode: box
+
+set_vacuum_volume:
+  target:
+    entity:
+      domain: vacuum
+      integration: switchbot_cloud
+  fields:
+    volume:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"

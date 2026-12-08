@@ -121,6 +121,15 @@
     }
   },
   "services": {
+    "set_vacuum_cleaning_parameters": {
+      "service": "mdi:tune"
+    },
+    "set_vacuum_volume": {
+      "service": "mdi:volume-source"
+    },
+    "start_vacuum_cleaning": {
+      "service": "mdi:robot-vacuum"
+    },
     "upload_art_frame_image": {
       "service": "mdi:cloud-upload-outline"
     }

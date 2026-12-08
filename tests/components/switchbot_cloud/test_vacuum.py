@@ -38,6 +38,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.core_config import async_process_ha_core_config
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 
 from . import configure_integration
 
@@ -45,6 +46,9 @@ K11_PLUS_PRO_DEVICE_TYPE = "Robot Vacuum Cleaner K11 Plus Pro"
 K11_PLUS_PRO_DEVICE_ID = "AABBCCDDEEFF"
 K11_PLUS_PRO_VACUUM = "vacuum.k11_plus_pro"
 K11_PLUS_PRO_BATTERY = "sensor.k11_plus_pro_battery"
+K11_PLUS_PRO_TASK = "sensor.k11_plus_pro_task"
+K11_PLUS_PRO_ROBOT_STATUS = "sensor.k11_plus_pro_robot_status"
+K11_PLUS_PRO_WATER_BASE_BATTERY = "sensor.k11_plus_pro_water_base_battery"
 
 
 @pytest.fixture
@@ -62,31 +66,67 @@ def mock_k11_plus_pro(mock_list_devices: AsyncMock, mock_get_status: AsyncMock) 
         "deviceId": K11_PLUS_PRO_DEVICE_ID,
         "deviceType": K11_PLUS_PRO_DEVICE_TYPE,
         "battery": 88,
+        "taskType": "cleanRoom",
         "workingStatus": "ChargeDone",
         "onlineStatus": "online",
+        "waterBaseBattery": 76,
     }
 
 
-@pytest.mark.usefixtures("mock_k11_plus_pro", "mock_setup_webhook")
+@pytest.mark.usefixtures(
+    "mock_k11_plus_pro", "mock_setup_webhook", "entity_registry_enabled_by_default"
+)
 @pytest.mark.parametrize(
-    ("update", "activity", "battery"),
+    ("update", "activity", "battery", "task", "robot_status", "water_base_battery"),
     [
-        pytest.param({"battery": 87}, VacuumActivity.DOCKED, "87", id="battery-only"),
+        pytest.param(
+            {"battery": 87},
+            VacuumActivity.DOCKED,
+            "87",
+            "clean_room",
+            "charge_done",
+            "76",
+            id="battery-only",
+        ),
         pytest.param(
             {"workingStatus": "Clearing"},
             VacuumActivity.CLEANING,
             "88",
+            "clean_room",
+            "cleaning",
+            "76",
             id="working-status-only",
+        ),
+        pytest.param(
+            {"taskType": "standBy"},
+            VacuumActivity.DOCKED,
+            "88",
+            "standby",
+            "charge_done",
+            "76",
+            id="task-only",
+        ),
+        pytest.param(
+            {"waterBaseBattery": 75},
+            VacuumActivity.DOCKED,
+            "88",
+            "clean_room",
+            "charge_done",
+            "75",
+            id="water-base-battery-only",
         ),
     ],
 )
-async def test_k11_plus_pro_partial_webhook(
+async def test_k11_plus_pro_entities_and_partial_webhook(
     hass: HomeAssistant,
     mock_get_webook_configuration: AsyncMock,
     hass_client_no_auth: ClientSessionGenerator,
     update: dict[str, int | str],
     activity: VacuumActivity,
     battery: str,
+    task: str,
+    robot_status: str,
+    water_base_battery: str,
 ) -> None:
     """Update K11+ Pro telemetry and retain fields omitted by the webhook."""
     await async_process_ha_core_config(hass, {"external_url": "https://example.com"})
@@ -96,6 +136,9 @@ async def test_k11_plus_pro_partial_webhook(
     assert entry.state is ConfigEntryState.LOADED
     assert hass.states.get(K11_PLUS_PRO_VACUUM).state == VacuumActivity.DOCKED
     assert hass.states.get(K11_PLUS_PRO_BATTERY).state == "88"
+    assert hass.states.get(K11_PLUS_PRO_TASK).state == "clean_room"
+    assert hass.states.get(K11_PLUS_PRO_ROBOT_STATUS).state == "charge_done"
+    assert hass.states.get(K11_PLUS_PRO_WATER_BASE_BATTERY).state == "76"
 
     client = await hass_client_no_auth()
     response = await client.post(
@@ -115,29 +158,35 @@ async def test_k11_plus_pro_partial_webhook(
 
     assert hass.states.get(K11_PLUS_PRO_VACUUM).state == activity
     assert hass.states.get(K11_PLUS_PRO_BATTERY).state == battery
+    assert hass.states.get(K11_PLUS_PRO_TASK).state == task
+    assert hass.states.get(K11_PLUS_PRO_ROBOT_STATUS).state == robot_status
+    assert hass.states.get(K11_PLUS_PRO_WATER_BASE_BATTERY).state == water_base_battery
 
 
 @pytest.mark.usefixtures("mock_k11_plus_pro")
-async def test_k11_plus_pro_offline_poll(
+async def test_k11_plus_pro_omitted_telemetry(
     hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
     mock_get_status: AsyncMock,
-    freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Mark the vacuum unavailable when a successful poll reports it offline."""
-    await configure_integration(hass)
-    assert hass.states.get(K11_PLUS_PRO_VACUUM).state == VacuumActivity.DOCKED
-
-    mock_get_status.reset_mock()
+    """Keep the enum sensors available and the water base battery disabled."""
     mock_get_status.return_value = {
-        **mock_get_status.return_value,
-        "onlineStatus": "offline",
+        "deviceId": K11_PLUS_PRO_DEVICE_ID,
+        "deviceType": K11_PLUS_PRO_DEVICE_TYPE,
+        "battery": 88,
+        "onlineStatus": "online",
     }
-    freezer.tick(DEFAULT_SCAN_INTERVAL)
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done(wait_background_tasks=True)
 
-    mock_get_status.assert_awaited_once_with(K11_PLUS_PRO_DEVICE_ID)
-    assert hass.states.get(K11_PLUS_PRO_VACUUM).state == STATE_UNAVAILABLE
+    entry = await configure_integration(hass)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(K11_PLUS_PRO_BATTERY).state == "88"
+    assert hass.states.get(K11_PLUS_PRO_TASK).state == STATE_UNKNOWN
+    assert hass.states.get(K11_PLUS_PRO_ROBOT_STATUS).state == STATE_UNKNOWN
+    water_base_battery = entity_registry.async_get(K11_PLUS_PRO_WATER_BASE_BATTERY)
+    assert water_base_battery is not None
+    assert water_base_battery.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert hass.states.get(K11_PLUS_PRO_WATER_BASE_BATTERY) is None
 
 
 @pytest.mark.usefixtures("mock_k11_plus_pro")
@@ -184,7 +233,7 @@ async def test_k11_plus_pro_commands(
     command: VacuumCleanerV2Commands | RobotVacuumK11ProCommands,
     parameters: dict[str, int | str | dict[str, int]] | str,
 ) -> None:
-    """Send the expected SwitchBot Cloud command for each standard action."""
+    """Send the V2 commands for the K11+ Pro."""
     await configure_integration(hass)
     with patch.object(SwitchBotAPI, "send_command") as mock_send_command:
         await hass.services.async_call(
@@ -193,10 +242,32 @@ async def test_k11_plus_pro_commands(
             {TargetKey.ENTITY_ID: K11_PLUS_PRO_VACUUM, **service_data},
             blocking=True,
         )
+        mock_send_command.assert_awaited_once_with(
+            K11_PLUS_PRO_DEVICE_ID, command, "command", parameters
+        )
 
-    mock_send_command.assert_awaited_once_with(
-        K11_PLUS_PRO_DEVICE_ID, command, "command", parameters
-    )
+
+@pytest.mark.usefixtures("mock_k11_plus_pro")
+async def test_k11_plus_pro_offline_poll(
+    hass: HomeAssistant,
+    mock_get_status: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Mark the vacuum unavailable when a successful poll reports it offline."""
+    await configure_integration(hass)
+    assert hass.states.get(K11_PLUS_PRO_VACUUM).state == VacuumActivity.DOCKED
+
+    mock_get_status.reset_mock()
+    mock_get_status.return_value = {
+        **mock_get_status.return_value,
+        "onlineStatus": "offline",
+    }
+    freezer.tick(DEFAULT_SCAN_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    mock_get_status.assert_awaited_once_with(K11_PLUS_PRO_DEVICE_ID)
+    assert hass.states.get(K11_PLUS_PRO_VACUUM).state == STATE_UNAVAILABLE
 
 
 @pytest.mark.usefixtures("mock_k11_plus_pro")

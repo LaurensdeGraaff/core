@@ -492,7 +492,7 @@ def _create_handle_webhook(
         coordinator.webhook_subscription_listener(True)
         context = data["context"]
         if context["deviceType"] == ROBOT_VACUUM_K11_PRO:
-            # Keep the last battery reading when an event only reports activity.
+            # Keep readings omitted from partial updates.
             context = (coordinator.data or {}) | context
         coordinator.async_set_updated_data(context)
 
